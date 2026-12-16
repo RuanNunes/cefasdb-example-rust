@@ -1,0 +1,53 @@
+services:
+  cefasdb:
+    build:
+      context: .
+      dockerfile: Dockerfile.cefasdb
+    environment:
+      GOMAXPROCS: "4"
+      GOMEMLIMIT: 3GiB
+    volumes:
+      - cefasdb-data:/var/lib/cefas
+    cpus: 4
+    mem_limit: 4g
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    init: true
+    environment:
+      CEFAS_URL: http://cefasdb:8080
+      APP_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:${APP_PORT:-8086}:8086"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:8086/readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      cefasdb:
+        condition: service_healthy
+
+  k6:
+    image: grafana/k6:1.8.0
+    profiles: ["loadtest"]
+    command: ["run", "/scripts/scenario.js"]
+    environment:
+      BASE_URL: http://app:8086
+      LOAD_VUS: "${LOAD_VUS:-5}"
+      LOAD_DURATION: "${LOAD_DURATION:-30s}"
+      LOAD_P95_MS: "${LOAD_P95_MS:-500}"
+    volumes:
+      - ./loadtest:/scripts:ro
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  cefasdb-data:

@@ -1,0 +1,19 @@
+FROM alpine:3.22
+
+ARG TARGETARCH
+RUN apk add --no-cache ca-certificates curl \
+    && case "$TARGETARCH" in \
+      amd64) sha=ec2de390ec5538427095e8075f3e30287654c0417b5d3b040550bd324d4cb932 ;; \
+      arm64) sha=8d06cf7a8be35ae9ecdec510b944d43012160bdf7a6b1edb59850e3b18a85077 ;; \
+      *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL "https://github.com/CefasDB/cefasdb-core/releases/download/v0.9.4/cefas-server-linux-${TARGETARCH}" -o /usr/local/bin/cefasdb \
+    && echo "${sha}  /usr/local/bin/cefasdb" | sha256sum -c - \
+    && chmod 755 /usr/local/bin/cefasdb \
+    && adduser -D -u 65532 cefasdb \
+    && mkdir -p /var/lib/cefas \
+    && chown cefasdb:cefasdb /var/lib/cefas
+
+USER cefasdb
+ENTRYPOINT ["/usr/local/bin/cefasdb"]
+CMD ["-data", "/var/lib/cefas", "-http", ":8080", "-grpc", ":9090", "-fsync=true"]
