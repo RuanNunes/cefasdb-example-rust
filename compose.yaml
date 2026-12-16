@@ -22,7 +22,7 @@ services:
     init: true
     environment:
       CEFAS_URL: http://cefasdb:8080
-      APP_HOST: 0.0.0.0
+      HOST: 0.0.0.0
     ports:
       - "127.0.0.1:${APP_PORT:-8086}:8086"
     healthcheck:
@@ -30,6 +30,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 6
+      start_period: 15s
     depends_on:
       cefasdb:
         condition: service_healthy
